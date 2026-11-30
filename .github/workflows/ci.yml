@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
@@ -25,4 +27,5 @@ jobs:
           curl -fs localhost:8099/ | grep -q '<title>NC Viewer</title>'
           curl -fs localhost:8099/reference.html | grep -q 'G-code Reference'
           curl -fs -o /dev/null localhost:8099/js/main.js
+          test "$(curl -fs localhost:8099/api/health | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')" = "$(node -p 'require("./package.json").version')"
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8099/../server.py)" = 404

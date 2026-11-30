@@ -107,6 +107,26 @@ python3 server.py          # http://localhost:8080  (PORT=... to change)
 npm test                   # interpreter / verifier tests (Node 18+, no dependencies)
 ```
 
+## Releases
+
+Versions are `vMAJOR.MINOR.PATCH` and are made automatically by
+[release-please](https://github.com/googleapis/release-please):
+
+- Start every commit message and PR title with `fix:` (bug fix → patch), `feat:` (new feature →
+  minor) or `feat!:` (breaking change → major). `docs:`, `chore:`, `refactor:`, `test:`, `ci:`,
+  `perf:` and `build:` are fine too but don't make a release on their own. A check on every PR
+  enforces this.
+- Merge PRs with a **merge commit** (not squash), so every commit message reaches `main`.
+- release-please keeps one open "release" PR with the next version and changelog. Merge it when
+  you want to ship: it bumps `package.json`, tags `vX.Y.Z` and publishes the GitHub release.
+
+The version shown in the app (Settings) and by `/api/health` comes from `package.json`.
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE) — free for noncommercial use; commercial use needs
+written permission (see `LICENSE`).
+
 ## Layout
 
 ```
@@ -134,6 +154,6 @@ static/              the whole app (deployable as a static site)
   js/main.js         UI wiring
   js/demos.js        demo programs
   vendor/three/      three.js r170 (MIT)
-tests/               node --test (unit, demo and fuzz tests)
-.github/workflows/   CI
+tests/               node --test (unit, demo, fuzz and server tests)
+.github/workflows/   CI, PR title / commit checks, release-please
 ```

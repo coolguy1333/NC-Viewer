@@ -18,7 +18,6 @@ const DEMO_LIST = [
   ['sign', 'mill', 'Router sign — inch, V-bit'], ['rotary', 'mill', '4th axis — helix wrap & flats (A axis)'],
   ['lathe', 'lathe', 'Lathe shaft — G71/G70, groove, G76 thread, drill'], ['laser', 'laser', 'Laser — engrave & cut (Grbl M4)'], ['printer', 'printer', '3D print — 20 mm cube walls'],
 ];
-export const APP_VERSION = '1.0.0';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'ncviewer:v3';
@@ -1231,7 +1230,10 @@ function initInputs() {
   $('qsClose').addEventListener('click', () => { showQs(false); try { localStorage.setItem('ncviewer:qs', '1'); } catch { /* fine */ } });
   $('btnTour').addEventListener('click', () => showQs(true));
   try { if (!localStorage.getItem('ncviewer:qs')) showQs(true); } catch { showQs(true); }
-  $('appVersion').textContent = APP_VERSION;
+  // The version comes from package.json via the server; plain static hosting just leaves it out.
+  fetch('api/health', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((h) => {
+    if (h?.version) $('appVersion').textContent = `v${h.version}`;
+  }).catch(() => {});
 
   // drag & drop
   const overlay = $('dropOverlay');

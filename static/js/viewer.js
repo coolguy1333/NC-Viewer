@@ -35,6 +35,21 @@ export const MATERIALS = {
   foam: { label: 'Foam / tooling board', color: '#d97b4a', cut: '#eb9d72', metal: 0, rough: 0.95 },
 };
 
+/**
+ * Free the GPU memory of an object tree that is being thrown away: geometries, textures and
+ * materials (except the shared tool materials). Sprites share one geometry, so it is kept.
+ */
+export function disposeObject(root) {
+  root.traverse((o) => {
+    if (!o.isSprite) o.geometry?.dispose();
+    for (const m of [].concat(o.material || [])) {
+      if (m.userData?.shared) continue;
+      m.map?.dispose();
+      m.dispose();
+    }
+  });
+}
+
 export class Viewer {
   constructor(container) {
     this.container = container;
@@ -246,7 +261,7 @@ export class Viewer {
   // ------------------------------------------------------------------ tool
   /** orient: 'z' (default), 'axial' (lathe drill along +X) */
   setTool(tool, opts = {}) {
-    for (const c of [...this.toolGroup.children]) this.toolGroup.remove(c);
+    for (const c of [...this.toolGroup.children]) { this.toolGroup.remove(c); disposeObject(c); }
     this.toolInner = null;
     if (!tool) return;
     const m = buildToolMesh(tool, opts);
@@ -270,7 +285,7 @@ export class Viewer {
   clearStock() {
     for (const o of [...this.stockGroup.children]) {
       this.stockGroup.remove(o);
-      o.traverse?.((x) => { x.geometry?.dispose(); });
+      disposeObject(o);
     }
     this.stockMesh = null;
   }
@@ -341,7 +356,7 @@ export class Viewer {
   setScene(bounds, unitsMM, axisNames = ['X', 'Y', 'Z']) {
     this.bounds = bounds;
     this._orthoFrustum();
-    for (const g of [this.gridGroup, this.axesGroup]) for (const o of [...g.children]) { g.remove(o); o.geometry?.dispose(); }
+    for (const g of [this.gridGroup, this.axesGroup]) for (const o of [...g.children]) { g.remove(o); disposeObject(o); }
     const size = bounds.getSize(new THREE.Vector3());
     const span = Math.max(size.x, size.y, 10);
     let step = unitsMM; // 1 mm or 1 inch

@@ -6,7 +6,7 @@ import { TOOL_TYPES, TYPE_FIELDS, FIELD_LABELS, TYPE_LABELS, MACHINE_TOOLS, defa
 import { formatTime, boxValid, latheKind } from './analyze.js';
 import { analyzeText, verifyProgram, stockBox as stockBoxOf, latheStock as latheStockOf } from './pipeline.js';
 import { StockSim, LatheSim } from './sim.js';
-import { Viewer, MATERIALS, PATH_COLORS, toolColor, depthColor } from './viewer.js';
+import { Viewer, MATERIALS, PATH_COLORS, toolColor, depthColor, disposeObject } from './viewer.js';
 import { CodeEditor } from './editor.js';
 import { buildToolMesh, registerSpecialTools } from './toolmesh.js';
 import { initTips, explainIssue, showTip, hideTip, setTip, STOCK_TIPS, STAT_TIPS, FIELD_TIPS } from './tips.js';
@@ -805,6 +805,7 @@ function thumbnail(tool) {
     cam.updateProjectionMatrix();
     r.render(scene, cam);
     scene.remove(m);
+    disposeObject(m);
     return r.domElement.toDataURL();
   } catch {
     return '';

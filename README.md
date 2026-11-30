@@ -100,12 +100,94 @@ Two ways, both from this repository:
   `/api/health`, 64 MB), so **Deploy as an app** works too. `server.py` is a tiny
   standard-library server for `static/`.
 
-## Run locally
+## Setup
+
+Pick one. The app itself is just the files in `static/`; the server only serves them and adds a
+health check, caching and security headers.
+
+### Docker
 
 ```bash
-python3 server.py          # http://localhost:8080  (PORT=... to change)
-npm test                   # interpreter / verifier tests (Node 18+, no dependencies)
+git clone https://github.com/coolguy1333/NC-Viewer.git
+cd NC-Viewer
+docker build -t nc-viewer .
+docker run -d --name nc-viewer -p 8080:8080 --restart unless-stopped nc-viewer
+# open http://localhost:8080   (health check: http://localhost:8080/api/health)
 ```
+
+To use another port inside the container, pass it and publish the same one:
+`docker run -d -p 9000:9000 -e PORT=9000 nc-viewer`.
+
+### Python (no Docker)
+
+Needs Python 3 and nothing else (standard library only; CI and the Docker image use 3.12).
+
+```bash
+git clone https://github.com/coolguy1333/NC-Viewer.git
+cd NC-Viewer
+python3 server.py                  # http://localhost:8080
+PORT=9000 python3 server.py        # another port
+```
+
+Stop it with Ctrl+C (it also exits cleanly on SIGTERM).
+
+### Node (tests)
+
+Node 18 or newer. There are no dependencies to install.
+
+```bash
+npm test                           # interpreter, verifier, fuzz and server tests
+```
+
+The server tests start `server.py`, so they need `python3` too (they are skipped without it).
+To run the app, use Docker or Python above (the `/api/health` check, the version shown in
+Settings and the security headers come from `server.py`), or a static host below.
+
+### Any static web host
+
+Upload the `static/` folder (it has `index.html`), or point WebManager at it as described above.
+No build step.
+
+## Settings
+
+### Server (environment variables, all optional)
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `PORT` | `8080` | Port to listen on (0–65535). |
+| `REQUEST_TIMEOUT` | `15` | Seconds a client may take for each read or write before the connection is dropped (at least 1). |
+
+An invalid value stops the server at startup with a message saying which setting is wrong.
+
+### In the app
+
+These are saved in each browser (local storage). **Settings → Machine speeds & limits → Reset to
+defaults** puts the machine values back.
+
+| Setting | Default |
+| --- | --- |
+| Machine | Auto-detect |
+| Units for machine settings | mm |
+| Rapid XY / Rapid Z | 5000 / 2000 per minute |
+| Accel XY / Accel Z | 250 / 100 per s² |
+| Tool change | 5 s |
+| Max spindle | 24000 rpm (0 = no check) |
+| Max feed | 10000 per minute (0 = no check) |
+| If no G20/G21 | mm |
+| G28 home X / Y / Z | 0 / 0 / 50 |
+| Stock (mill) | Block 100 × 80 × 12 mm, X0 Y0 front-left corner, Z0 top, aluminum |
+| Stock (lathe) | Bar Ø50 × 100 mm, solid, Z0 at the face, steel |
+| Stock (laser) | Sheet 400 × 300 × 3 mm, X0 Y0 front-left, Z0 top, wood |
+| Stock (3D printer) | Bed 220 × 220, 250 mm tall, X0 Y0 front-left, Z0 bed surface |
+| Color toolpath by | Move type |
+| Show stock / material being cut / tool | on / on / on |
+| Show tool holder | off |
+| Show rapid & travel / cutting moves | on / on |
+| Grid / X Y Z arrows / chips & sparks | on / on / on |
+| Editor follows the running line | on |
+| Camera follows the tool | off |
+| Simulation detail | Medium |
+| Playback speed | 25× |
 
 ## Releases
 

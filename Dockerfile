@@ -2,7 +2,7 @@ FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1
 RUN useradd --system --uid 10001 app && mkdir -p /app
 WORKDIR /app
-COPY server.py ./
+COPY server.py package.json ./
 COPY static ./static
 # The build context may arrive with restrictive permissions; make the code readable by the non-root user.
 RUN chmod -R a+rX /app

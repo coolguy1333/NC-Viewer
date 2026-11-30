@@ -117,7 +117,58 @@ function save() {
 }
 
 // ------------------------------------------------------------------ setup
-const viewer = new Viewer($('viewport'));
+/**
+ * Stand-in for the 3D viewer when the browser has no WebGL (hardware acceleration off,
+ * blocked GPU, old browser). Every call does nothing, so the program, checks, stock,
+ * tools, info and settings keep working.
+ */
+class NoViewer {
+  constructor() {
+    this.disabled = true;
+    this.renderer = null;
+    this.camera = this.ortho = null;
+    this.depthRange = null;
+    this.toolSpin = 0;
+    this.onFrame = null;
+    this.chips = { setColor() {}, emit() {} };
+  }
+
+  pick() { return -1; }
+}
+for (const m of ['setPath', 'highlight', 'setScene', 'setGridVisible', 'setAxesVisible', 'fit', 'setProjection', 'clearStock',
+  'setStockBox', 'setStockSim', 'setLatheSim', 'addChuck', 'setStockCylinder', 'updateStockSim', 'setTool', 'setToolPos',
+  'setToolVisible', 'setProgress', 'follow', 'resize']) NoViewer.prototype[m] = () => {};
+
+/** three.js needs WebGL 2. Checking first avoids its console errors when it's missing. */
+function hasWebGL2() {
+  try {
+    return !!document.createElement('canvas').getContext('webgl2');
+  } catch {
+    return false;
+  }
+}
+
+function createViewer(el) {
+  try {
+    if (!hasWebGL2()) throw new Error('WebGL 2 is not available');
+    return new Viewer(el);
+  } catch (err) {
+    console.warn('NC Viewer: 3D view unavailable:', err.message);
+    el.replaceChildren();
+    const box = document.createElement('div');
+    box.className = 'no3d';
+    box.setAttribute('role', 'status');
+    box.innerHTML = '<h2>3D view not available</h2>'
+      + '<p>This browser can\'t show 3D graphics. Turn on hardware acceleration in the browser settings, or try another browser.</p>'
+      + '<p>The program, checks, stock, tools and info still work.</p>';
+    el.appendChild(box);
+    el.closest('.view-pane')?.classList.add('no-3d');
+    return new NoViewer();
+  }
+}
+
+const viewer = createViewer($('viewport'));
+const has3D = !viewer.disabled;
 const editor = new CodeEditor($('editor'), {
   onChange: (text) => { state.undoText = null; reparse(text); save(); },
   onCaretLine: (line) => selectLine(line, false),
@@ -372,8 +423,9 @@ function rebuildStock() {
   state.sim = null;
   const prog = state.prog;
   const mat = s.material;
+  $('stCustom').classList.toggle('on', s.originXY === 'custom' || s.originZ === 'custom');
   viewer.chips.setColor(state.mk === 'laser' ? '#ffb347' : (MATERIALS[mat] || MATERIALS.aluminum).cut);
-  if (!sv.show) { viewer.clearStock(); renderStockNote(); return; }
+  if (!sv.show || !has3D) { viewer.clearStock(); renderStockNote(); return; }
   if (isLathe()) {
     const ls = latheStock();
     state.sim = new LatheSim(ls, Math.min(1200, Math.max(200, (+sv.res || 300) * 2)));
@@ -393,7 +445,6 @@ function rebuildStock() {
     state.simT = 0;
     viewer.setStockSim(state.sim, mat);
   } else viewer.setStockBox(stockBox(), mat);
-  $('stCustom').classList.toggle('on', s.originXY === 'custom' || s.originZ === 'custom');
   renderStockNote();
 }
 
@@ -608,6 +659,7 @@ function setT(t) {
 }
 
 function play(on) {
+  if (on && !has3D) return; // nothing to watch without the 3D view
   const total = state.times?.cum[state.prog.segs.n] || 0;
   if (on && total <= 0) return;
   if (on && state.t >= total - 1e-9) setT(0);
@@ -632,7 +684,7 @@ viewer.onFrame = (dt) => {
 
 function stepLine(dir) {
   const segs = state.prog?.segs;
-  if (!segs?.n) return;
+  if (!segs?.n || !has3D) return;
   play(false);
   const cum = state.times.cum;
   let cur = -1;
@@ -776,6 +828,7 @@ function renderStats() {
 // ----------------------------------------------------------------- tools
 let thumbR = null;
 function thumbnail(tool) {
+  if (!has3D) return '';
   try {
     if (!thumbR) {
       const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -835,6 +888,7 @@ function renderTools() {
         <div class="tc-src"></div>
       </div>`;
     const img = card.querySelector('.thumb');
+    img.hidden = !has3D;
     img.dataset.tip = `What T${t} looks like. Change the type or sizes and the model, the material simulation and the checks update.`;
     card.querySelector('.tc-type').dataset.tip = 'The kind of tool. It changes the 3D model, the shape it cuts and which checks apply (drills can\'t move sideways, taps need G84…).';
     const fields = card.querySelector('.tc-fields');
@@ -1230,7 +1284,8 @@ function initInputs() {
   const showQs = (on) => { qs.hidden = !on; };
   $('qsClose').addEventListener('click', () => { showQs(false); try { localStorage.setItem('ncviewer:qs', '1'); } catch { /* fine */ } });
   $('btnTour').addEventListener('click', () => showQs(true));
-  try { if (!localStorage.getItem('ncviewer:qs')) showQs(true); } catch { showQs(true); }
+  // Without 3D the quick start would cover the "3D view not available" note; it stays on the ⋯ menu.
+  if (has3D) try { if (!localStorage.getItem('ncviewer:qs')) showQs(true); } catch { showQs(true); }
   // The version comes from package.json via the server; plain static hosting just leaves it out.
   fetch('api/health', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((h) => {
     if (h?.version) $('appVersion').textContent = `v${h.version}`;
@@ -1251,17 +1306,19 @@ function initInputs() {
   });
 
   // pick toolpath in 3D
-  const canvas = viewer.renderer.domElement;
-  let down = null;
-  canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
-  canvas.addEventListener('pointerup', (e) => {
-    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
-    const i = viewer.pick(e.clientX, e.clientY);
-    if (i < 0) return;
-    const line = state.prog.segs.line[i];
-    editor.goToLine(line);
-    selectLine(line, false);
-  });
+  if (has3D) {
+    const canvas = viewer.renderer.domElement;
+    let down = null;
+    canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+    canvas.addEventListener('pointerup', (e) => {
+      if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+      const i = viewer.pick(e.clientX, e.clientY);
+      if (i < 0) return;
+      const line = state.prog.segs.line[i];
+      editor.goToLine(line);
+      selectLine(line, false);
+    });
+  }
 
   // keyboard
   window.addEventListener('keydown', (e) => {

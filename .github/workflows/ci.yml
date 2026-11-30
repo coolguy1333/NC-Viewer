@@ -15,11 +15,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Interpreter, verifier and fuzz tests
-        run: node --test tests/*.test.js
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install Chromium for the browser tests
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Interpreter, verifier, fuzz, server and browser tests
+        env:
+          REQUIRE_BROWSER: '1'
+        run: node --test tests/*.test.js
       - name: Server smoke test
         run: |
           PORT=8099 python3 server.py &

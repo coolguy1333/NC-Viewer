@@ -158,6 +158,12 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 .view-pane { position: relative; background: #14181f; }
 #viewport { position: absolute; inset: 0 0 46px 0; }
 #viewport canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+/* no WebGL: a note instead of the 3D view, and none of the 3D-only controls */
+.view-pane.no-3d #viewport { inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.view-pane.no-3d :is(.view-tools, .legend, .hud, .playbar) { display: none; }
+.no3d { max-width: 420px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--muted); line-height: 1.5; }
+.no3d h2 { margin: 0 0 8px; font-size: 16px; color: var(--text); }
+.no3d p { margin: 6px 0 0; }
 .view-tools { position: absolute; top: 10px; left: 10px; display: flex; gap: 4px; flex-wrap: wrap; }
 .view-tools button, .playbar button { background: rgba(29, 34, 43, .88); backdrop-filter: blur(4px); }
 .legend { position: absolute; top: 12px; right: 12px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; font-size: 12px; color: var(--muted); max-width: 50%; }

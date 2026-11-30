@@ -17,7 +17,17 @@ from urllib.parse import unquote, urlsplit
 
 BASE = Path(__file__).resolve().parent
 STATIC = (BASE / "static").resolve()
-APP_VERSION = "1.0.0"
+
+
+def read_version():
+    """The app version lives only in package.json (release-please bumps it)."""
+    try:
+        return json.loads((BASE / "package.json").read_text(encoding="utf-8"))["version"]
+    except (OSError, ValueError, KeyError):
+        return "unknown"
+
+
+APP_VERSION = read_version()
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")

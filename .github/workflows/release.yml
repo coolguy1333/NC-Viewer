@@ -1,0 +1,27 @@
+name: Release
+
+# release-please keeps one release PR up to date with the next version and the
+# changelog. Merging that PR bumps package.json, tags vX.Y.Z and publishes the
+# GitHub release. Nothing else in this repo creates tags or releases.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

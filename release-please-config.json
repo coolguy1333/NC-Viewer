@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "node",
+  "include-component-in-tag": false,
+  "include-v-in-tag": true,
+  "bootstrap-sha": "d4fab3825570173407bc729c7e628c293d1bab8d",
+  "packages": {
+    ".": {
+      "package-name": "nc-viewer",
+      "changelog-path": "CHANGELOG.md"
+    }
+  }
+}

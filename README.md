@@ -49,7 +49,11 @@ services.
 - **Safe deploys**: `server.py` sends ETags and makes browsers revalidate app files, so a new
   version is never mixed with old cached modules; three.js is cached for a week.
 - **Saves your work** in the browser (program, stock, settings, tool edits); Ctrl+S downloads it.
-- **CI**: GitHub Actions runs the tests and a server smoke test on every push.
+- **Works without 3D graphics**: if the browser has no WebGL (hardware acceleration off, blocked
+  GPU), the 3D panel says so and everything else (opening and pasting programs, examples, checks,
+  stock, tools, info, settings and the G-code reference) keeps working.
+- **CI**: GitHub Actions runs the tests (including the app in headless Chromium with and without
+  WebGL) and a server smoke test on every push.
 
 ## Loading only what's needed
 
@@ -136,10 +140,19 @@ Stop it with Ctrl+C (it also exits cleanly on SIGTERM).
 Node 18 or newer. There are no dependencies to install.
 
 ```bash
-npm test                           # interpreter, verifier, fuzz and server tests
+npm test                           # interpreter, verifier, fuzz, server and browser tests
 ```
 
 The server tests start `server.py`, so they need `python3` too (they are skipped without it).
+The browser tests also need Playwright and Chromium; they are skipped when Playwright isn't
+installed. To run them:
+
+```bash
+npm install --no-save playwright@1.63.0
+npx playwright install chromium
+npm test
+```
+
 To run the app, use Docker or Python above (the `/api/health` check, the version shown in
 Settings and the security headers come from `server.py`), or a static host below.
 
@@ -236,6 +249,6 @@ static/              the whole app (deployable as a static site)
   js/main.js         UI wiring
   js/demos.js        demo programs
   vendor/three/      three.js r170 (MIT)
-tests/               node --test (unit, demo, fuzz and server tests)
+tests/               node --test (unit, demo, fuzz, server and browser tests)
 .github/workflows/   CI, PR title / commit checks, release-please
 ```

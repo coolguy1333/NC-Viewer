@@ -88,7 +88,11 @@ export function registerSpecialTools(fn) { specialBuilder = fn; }
 const mats = new Map();
 export function mat(color, metal = 0.85, rough = 0.32) {
   const k = `${color}|${metal}|${rough}`;
-  if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough }));
+  if (!mats.has(k)) {
+    const m = new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough });
+    m.userData.shared = true; // reused by every tool model: disposeObject() leaves it alone
+    mats.set(k, m);
+  }
   return mats.get(k);
 }
 

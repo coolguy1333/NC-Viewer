@@ -35,6 +35,21 @@ export const MATERIALS = {
   foam: { label: 'Foam / tooling board', color: '#d97b4a', cut: '#eb9d72', metal: 0, rough: 0.95 },
 };
 
+/**
+ * Free the GPU memory of an object tree that is being thrown away: geometries, textures and
+ * materials (except the shared tool materials). Sprites share one geometry, so it is kept.
+ */
+export function disposeObject(root) {
+  root.traverse((o) => {
+    if (!o.isSprite) o.geometry?.dispose();
+    for (const m of [].concat(o.material || [])) {
+      if (m.userData?.shared) continue;
+      m.map?.dispose();
+      m.dispose();
+    }
+  });
+}
+
 export class Viewer {
   constructor(container) {
     this.container = container;
@@ -54,10 +69,8 @@ export class Viewer {
     for (const c of [this.persp, this.ortho]) c.up.set(0, 0, 1);
     this.camera = this.persp;
     this.persp.position.set(150, -200, 150);
-    this.controls = new OrbitControls(this.camera, renderer.domElement);
-    this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.15;
-    this.controls.screenSpacePanning = true;
+    this.needsRender = true; // the scene is only drawn when something changed (saves GPU / battery)
+    this._makeControls(this.camera);
 
     scene.add(new THREE.HemisphereLight(0xdfe8f5, 0x30343c, 1.1));
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -93,14 +106,29 @@ export class Viewer {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       if (this.onFrame) this.onFrame(dt);
+      let changed = this.needsRender;
       if (this.toolSpin && this.toolInner) {
         const k = this.toolInner.children[0];
-        if (k) k.rotation.z += this.toolSpin * dt;
+        if (k) { k.rotation.z += this.toolSpin * dt; changed = true; }
       }
-      this.chips.update(dt);
-      this.controls.update();
+      if (this.chips.active) { this.chips.update(dt); changed = true; } // one more frame clears the last chips
+      if (this.controls.update()) changed = true; // camera damping still settling
+      if (!changed) return;
+      this.needsRender = false;
       renderer.render(scene, this.camera);
     });
+  }
+
+  /** Ask for a redraw on the next frame (any Viewer method call also does this). */
+  invalidate() { this.needsRender = true; }
+
+  _makeControls(camera) {
+    const c = (this.controls = new OrbitControls(camera, this.renderer.domElement));
+    c.enableDamping = true;
+    c.dampingFactor = 0.15;
+    c.screenSpacePanning = true;
+    c.addEventListener('change', () => { this.needsRender = true; }); // mouse / touch moves
+    return c;
   }
 
   resize() {
@@ -139,11 +167,7 @@ export class Viewer {
     }
     this.camera = to;
     this.controls.dispose();
-    this.controls = new OrbitControls(to, this.renderer.domElement);
-    this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.15;
-    this.controls.screenSpacePanning = true;
-    this.controls.target.copy(target);
+    this._makeControls(to).target.copy(target);
   }
 
   // ------------------------------------------------------------- toolpath
@@ -246,7 +270,7 @@ export class Viewer {
   // ------------------------------------------------------------------ tool
   /** orient: 'z' (default), 'axial' (lathe drill along +X) */
   setTool(tool, opts = {}) {
-    for (const c of [...this.toolGroup.children]) this.toolGroup.remove(c);
+    for (const c of [...this.toolGroup.children]) { this.toolGroup.remove(c); disposeObject(c); }
     this.toolInner = null;
     if (!tool) return;
     const m = buildToolMesh(tool, opts);
@@ -270,7 +294,7 @@ export class Viewer {
   clearStock() {
     for (const o of [...this.stockGroup.children]) {
       this.stockGroup.remove(o);
-      o.traverse?.((x) => { x.geometry?.dispose(); });
+      disposeObject(o);
     }
     this.stockMesh = null;
   }
@@ -341,7 +365,7 @@ export class Viewer {
   setScene(bounds, unitsMM, axisNames = ['X', 'Y', 'Z']) {
     this.bounds = bounds;
     this._orthoFrustum();
-    for (const g of [this.gridGroup, this.axesGroup]) for (const o of [...g.children]) { g.remove(o); o.geometry?.dispose(); }
+    for (const g of [this.gridGroup, this.axesGroup]) for (const o of [...g.children]) { g.remove(o); disposeObject(o); }
     const size = bounds.getSize(new THREE.Vector3());
     const span = Math.max(size.x, size.y, 10);
     let step = unitsMM; // 1 mm or 1 inch
@@ -442,6 +466,18 @@ export class Viewer {
     }
     return best;
   }
+}
+
+// Every Viewer method that changes the scene or the camera (setPath, setTool, fit, resize...) marks
+// the view for a redraw, so nothing is drawn while the picture stays the same.
+for (const k of Object.getOwnPropertyNames(Viewer.prototype)) {
+  const d = Object.getOwnPropertyDescriptor(Viewer.prototype, k);
+  if (k === 'constructor' || k === 'pick' || typeof d.value !== 'function') continue;
+  const f = d.value;
+  Viewer.prototype[k] = function (...args) {
+    this.needsRender = true;
+    return f.apply(this, args);
+  };
 }
 
 function label(text, color) {

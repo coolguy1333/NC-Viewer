@@ -23,5 +23,8 @@ jobs:
       - uses: googleapis/release-please-action@v4
         id: release
         with:
+          # Always release from main, even if the repo's default branch is something else
+          # (release-please otherwise reads its config from the default branch).
+          target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json

@@ -12,7 +12,9 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Homelab runner (CT 220 on HELP) for our own branches; PRs from forks run on GitHub's runner so
+    # outside code never runs in the homelab.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","homelab"]') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +27,7 @@ jobs:
       - name: Install Chromium for the browser tests
         run: |
           npm install --no-save playwright@1.63.0
-          npx playwright install --with-deps chromium
+          npx playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
       - name: Interpreter, verifier, fuzz, server and browser tests
         env:
           REQUIRE_BROWSER: '1'

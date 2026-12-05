@@ -34,10 +34,13 @@ jobs:
         run: node --test tests/*.test.js
       - name: Server smoke test
         run: |
-          PORT=8099 python3 server.py &
-          for i in $(seq 1 20); do curl -fs localhost:8099/api/health && break; sleep 0.5; done
-          curl -fs localhost:8099/ | grep -q '<title>NC Viewer</title>'
-          curl -fs localhost:8099/reference.html | grep -q 'G-code Reference'
-          curl -fs -o /dev/null localhost:8099/js/main.js
-          test "$(curl -fs localhost:8099/api/health | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')" = "$(node -p 'require("./package.json").version')"
-          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8099/../server.py)" = 404
+          # unique per runner slot: the homelab runner is shared with other repos' jobs
+          P=$((18000 + ${RUNNER_SLOT:-99}))
+          PORT=$P python3 server.py &
+          trap 'kill %1 2>/dev/null' EXIT
+          for i in $(seq 1 20); do curl -fs localhost:$P/api/health && break; sleep 0.5; done
+          curl -fs localhost:$P/ | grep -q '<title>NC Viewer</title>'
+          curl -fs localhost:$P/reference.html | grep -q 'G-code Reference'
+          curl -fs -o /dev/null localhost:$P/js/main.js
+          test "$(curl -fs localhost:$P/api/health | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')" = "$(node -p 'require("./package.json").version')"
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:$P/../server.py)" = 404

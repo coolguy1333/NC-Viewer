@@ -6,6 +6,7 @@ import { parseToolComment, toolFromHints, defaultTool, profileAt } from '../stat
 import { LatheSim } from '../static/js/sim.js';
 import { computeTimes, computeStats, verify } from '../static/js/analyze.js';
 import { DEMOS } from '../static/js/demos.js';
+import { spawnSync } from 'node:child_process';
 
 const SAMPLE = DEMOS.find((d) => d.id === 'bracket').text;
 
@@ -110,6 +111,31 @@ test('canned cycle errors', () => {
   assert.ok(has(run('G21 G90\nG0 X0 Y0 Z10\nG81 X1 Y1 Z-3 F100\nM30'), 'error', /needs R/));
   assert.ok(has(run('G21 G90\nG0 X0 Y0 Z10\nG83 X1 Y1 Z-3 R2 F100\nM30'), 'error', /needs a peck depth Q/));
   assert.ok(has(run('G21 G90\nG0 X0 Y0 Z10\nG81 X1 Y1 Z3 R2 F100\nM30'), 'error', /above the R plane/));
+});
+
+test('a tiny peck depth Q cannot hang the parser', () => {
+  // The parser is synchronous, so run it in a child process with a hard timeout: a regression
+  // fails in seconds instead of sitting until the CI job's time limit.
+  const script = `
+    import { parseGcode } from './static/js/gcode.js';
+    const out = [];
+    for (const g of ['G73', 'G83']) {
+      const p = parseGcode('G21 G90\\nG0 X0 Y0 Z10\\n' + g + ' X1 Y1 Z-10 R1 Q0.00000000000000001 F100\\nG80\\nM30');
+      let minZ = Infinity;
+      for (let i = 0; i < p.segs.n; i++) minZ = Math.min(minZ, p.segs.p[i * 6 + 5]);
+      out.push({ n: p.segs.n, minZ, warn: p.issues.some((i) => i.sev === 'warning' && /Peck depth Q.* is tiny/.test(i.msg)) });
+    }
+    console.log(JSON.stringify(out));`;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: new URL('..', import.meta.url), encoding: 'utf8', timeout: 30000,
+  });
+  assert.equal(r.error?.code, undefined, 'parser hung on a tiny Q (child process timed out)');
+  assert.equal(r.status, 0, r.stderr);
+  for (const h of JSON.parse(r.stdout)) {
+    assert.ok(h.warn, 'expected a warning about the tiny Q');
+    assert.equal(h.minZ, -10); // the hole is still drilled to the bottom
+    assert.ok(h.n > 0 && h.n < 50000, `peck count is capped (got ${h.n} segments)`);
+  }
 });
 
 test('modal-group conflicts, duplicate words, missing feed, unknown codes', () => {

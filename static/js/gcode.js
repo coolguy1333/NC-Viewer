@@ -57,6 +57,8 @@ group('pathMode', [61, 61.1, 64]); // exact stop / blending: no effect on the dr
 const IGNORED_G = new Set([5.4, 8, 5.2, 5.3, 7.1, 9, 11, 15.1, 16.1, 29, 31, 47, 100, 103, 107, 110, 150, 154, 187]);
 const CYCLES = new Set([73, 74, 76, 81, 82, 83, 84, 84.2, 84.3, 85, 86, 87, 88, 89]);
 const CYCLE_NEEDS_Q = new Set([73, 83]);
+// Most pecks drawn for one G73/G83 hole; a smaller Q is stretched to fit (and warned about).
+const MAX_PECKS = 10000;
 
 const M_GROUP = new Map([
   [0, 'stop'], [1, 'stop'], [2, 'stop'], [30, 'stop'], [60, 'stop'],
@@ -1275,10 +1277,18 @@ export function parseGcode(text, opts = {}) {
       const feedTo = (z) => goP([x, y, z], DRILL, m, li);
       const rapidTo = (z) => goP([x, y, z], RAPID, m, li);
       if (m === 83 || m === 73) {
-        const clear = Math.min(0.25, c.Q / 2);
+        // A Q tiny next to the hole depth would make millions of pecks (or none at all once
+        // depth - Q rounds back to depth, which looped forever): limit the number of pecks.
+        let q = c.Q;
+        if ((R - Z) / q > MAX_PECKS) {
+          q = (R - Z) / MAX_PECKS;
+          addOnce(`tinyQ${li}`, li, 'warning', `Peck depth Q${fmt(c.Q / sc)} is tiny for this hole; drawn with ${MAX_PECKS.toLocaleString()} pecks of ${fmt(q / sc)} instead`);
+        }
+        const clear = Math.min(0.25, q / 2);
         let depth = R;
-        while (depth > Z + 1e-9) {
-          const nextD = Math.max(Z, depth - c.Q);
+        for (let n = 0; depth > Z + 1e-9 && n <= MAX_PECKS; n++) {
+          const nextD = depth - q > Z + 1e-9 ? depth - q : Z; // snap rounding leftovers to the bottom
+          if (!(nextD < depth)) { feedTo(Z); break; } // no progress in floating point: finish the hole
           if (m === 83 && depth < R) rapidTo(depth + clear);
           feedTo(nextD);
           if (m === 83) rapidTo(R);

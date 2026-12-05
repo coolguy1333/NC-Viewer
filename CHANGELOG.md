@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.3](https://github.com/coolguy1333/NC-Viewer/compare/v1.0.2...v1.0.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* peck-cycle hang on tiny Q, worker watchdog and CI hardening ([f855a80](https://github.com/coolguy1333/NC-Viewer/commit/f855a80bba4cccb6bf71bd86293db0b78cf580da))
+* stop a hung analysis worker instead of showing "Working…" forever ([ec8b5e8](https://github.com/coolguy1333/NC-Viewer/commit/ec8b5e8a068e016940c0e84cb658d261eb380f4d))
+* stop G73/G83 from looping forever on a tiny peck depth Q ([c81f2b1](https://github.com/coolguy1333/NC-Viewer/commit/c81f2b1a2a888398079f115a86f7b842fbfb94e9))
+
 ## [1.0.2](https://github.com/coolguy1333/NC-Viewer/compare/v1.0.1...v1.0.2) (2026-11-30)
 
 

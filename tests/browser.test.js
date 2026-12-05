@@ -132,7 +132,9 @@ test('the app works without WebGL and says the 3D view is unavailable', { skip, 
   assert.deepEqual(errors, []);
 });
 
-test('with WebGL the 3D view and playback controls are shown', { skip, timeout: 60000 }, async () => {
+// Software WebGL (SwiftShader) takes ~20 s when idle but far longer when the shared homelab
+// runner is busy with other repos' jobs, so the limit has headroom.
+test('with WebGL the 3D view and playback controls are shown', { skip, timeout: 180000 }, async () => {
   const { page, errors } = await openPage(['--enable-unsafe-swiftshader', '--use-angle=swiftshader']);
   await page.goto(`${base}/`);
   await waitForProgram(page, 'lines');

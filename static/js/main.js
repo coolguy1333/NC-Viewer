@@ -227,6 +227,26 @@ function analysisConfig() {
 let worker = null;
 let jobId = 0;
 const jobs = new Map();
+// The analysis has its own time limits, but if a program still makes the worker hang, kill it after
+// this long and say so, instead of showing "Working…" forever (the text is saved, so a reload would
+// hang again).
+const WORKER_TIMEOUT = 20000; // ms
+let watchdog = 0;
+function armWatchdog() {
+  clearTimeout(watchdog);
+  watchdog = jobs.size ? setTimeout(workerHung, WORKER_TIMEOUT) : 0;
+}
+function workerHung() {
+  watchdog = 0;
+  if (!worker || !jobs.size) return;
+  worker.terminate();
+  worker = null; // a fresh worker is started for the next edit
+  for (const job of jobs.values()) job.resolve();
+  jobs.clear();
+  setBusy(false);
+  $('progMeta').textContent = 'Analysis stopped: took too long';
+  toast(`This program took more than ${WORKER_TIMEOUT / 1000} s to analyse, so it was stopped. Edit it (look for endless loops or very small step values) to try again.`, 8000);
+}
 function getWorker() {
   if (worker === null) {
     try {
@@ -234,6 +254,7 @@ function getWorker() {
       worker.onmessage = (e) => {
         const job = jobs.get(e.data.id);
         jobs.delete(e.data.id);
+        armWatchdog(); // the worker is alive; give the next queued job its own full time
         if (!job) return;
         if (e.data.id !== jobId) { job.resolve(); return; } // a newer edit replaced this one
         if (e.data.error) { console.warn(e.data.error); job.resolve(analyseHere(job.text, job.opts, e.data.id)); return; }
@@ -245,6 +266,7 @@ function getWorker() {
         worker = false;
         for (const [id, job] of jobs) job.resolve(id === jobId ? analyseHere(job.text, job.opts, id) : undefined);
         jobs.clear();
+        armWatchdog();
       };
     } catch { worker = false; }
   }
@@ -260,6 +282,7 @@ function reparse(text, opts = {}) {
     return new Promise((resolve) => {
       jobs.set(id, { text, opts, resolve });
       w.postMessage({ id, text, cfg: analysisConfig() });
+      if (!watchdog) armWatchdog();
     });
   }
   return analyseHere(text, opts, id);

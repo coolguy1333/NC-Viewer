@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.4](https://github.com/coolguy1333/NC-Viewer/compare/v1.0.3...v1.0.4) (2026-12-14)
+
+
+### Bug Fixes
+
+* replace personal email with routing address ([121498d](https://github.com/coolguy1333/NC-Viewer/commit/121498d7cc39e12ba6e21d16ec88934a3efbe528))
+* replace personal email with routing address ([6cbf2f4](https://github.com/coolguy1333/NC-Viewer/commit/6cbf2f4dbf83d63de12fc6b18f9afb3c1abab5b5))
+
 ## [1.0.3](https://github.com/coolguy1333/NC-Viewer/compare/v1.0.2...v1.0.3) (2026-12-05)
 
 

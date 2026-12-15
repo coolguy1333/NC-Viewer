@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.5](https://github.com/coolguy1333/NC-Viewer/compare/v1.0.4...v1.0.5) (2026-12-15)
+
+
+### Bug Fixes
+
+* remove owner-specific setup details ([f5e721e](https://github.com/coolguy1333/NC-Viewer/commit/f5e721ee369874e48e2a6175a17ba1cbee1d2f33))
+* remove owner-specific setup details ([4a24eb9](https://github.com/coolguy1333/NC-Viewer/commit/4a24eb957dcbb40162375fccd9f9350633a3d72d))
+
 ## [1.0.4](https://github.com/coolguy1333/NC-Viewer/compare/v1.0.3...v1.0.4) (2026-12-14)
 
 
